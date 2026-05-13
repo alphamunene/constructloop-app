@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useStore } from '@/lib/store';
+import { useStore } from '../lib/store';
 import { LogIn, AlertCircle } from 'lucide-react';
 
 export default function LoginPage() {

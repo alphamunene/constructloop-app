@@ -2,12 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useStore } from '@/lib/store';
-import { LogOut, CheckCircle, XCircle, Eye } from 'lucide-react';
+import { useStore } from '../../lib/store';
+import { LogOut, CheckCircle, XCircle, Eye, Ban, Undo2 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const router = useRouter();
-  const { currentUser, logout, getMaterialsByStatus, rateMaterial, getStats } = useStore();
+  const currentUser = useStore(state => state.currentUser);
+  const logout = useStore(state => state.logout);
+  const getMaterialsByStatus = useStore(state => state.getMaterialsByStatus);
+  const rateMaterial = useStore(state => state.rateMaterial);
+  const getStats = useStore(state => state.getStats);
+  const getUsersByRole = useStore(state => state.getUsersByRole);
+  const setUserSuspended = useStore(state => state.setUserSuspended);
+  const getIssues = useStore(state => state.getIssues);
   const [isDark, setIsDark] = useState(false);
   const [pendingMaterials, setPendingMaterials] = useState([]);
   const [selectedMaterial, setSelectedMaterial] = useState(null);
@@ -15,6 +22,8 @@ export default function AdminDashboard() {
   const [adminPrice, setAdminPrice] = useState('');
   const [stats, setStats] = useState(null);
   const [activeTab, setActiveTab] = useState('pending');
+  const [userTab, setUserTab] = useState('customers');
+  const [refresh, setRefresh] = useState(false);
 
   const colors = isDark ? {
     bg: '#0f172a',
@@ -39,7 +48,20 @@ export default function AdminDashboard() {
       setPendingMaterials(getMaterialsByStatus('pending'));
       setStats(getStats());
     }
-  }, [currentUser, router]);
+  }, [currentUser, router, refresh]);
+
+  // User management state
+  const [customers, setCustomers] = useState([]);
+  const [contractors, setContractors] = useState([]);
+  const [issues, setIssues] = useState([]);
+
+  useEffect(() => {
+    const getUsersByRole = useStore.getState().getUsersByRole;
+    const getIssues = useStore.getState().getIssues;
+    setCustomers(getUsersByRole('customer'));
+    setContractors(getUsersByRole('contractor'));
+    setIssues(getIssues());
+  }, [refresh]);
 
   const handleLogout = () => {
     logout();
@@ -70,7 +92,7 @@ export default function AdminDashboard() {
     : getMaterialsByStatus('rejected');
 
   return (
-    <div style={{ background: isDark ? '#0f172a' : '#f8fafc', minHeight: '100vh', color: colors.text, fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ background: isDark ? '#0f172a' : '#f8fafc', color: colors.text, fontFamily: 'system-ui, sans-serif', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
       <div style={{ background: colors.bg, borderBottom: `1px solid ${colors.border}`, padding: '1rem 2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 40 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -93,8 +115,61 @@ export default function AdminDashboard() {
       </div>
 
       {/* Content */}
-      <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '2rem' }}>
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+        <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '2rem', width: '100%' }}>
         {/* Stats */}
+                {/* User Management & Issues */}
+                <div style={{ display: 'flex', gap: '2rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 320, boxShadow: '0 2px 16px 0 rgba(16,24,40,0.06)', borderRadius: 12, background: colors.bgSecondary, animation: 'slideInLeft 0.7s cubic-bezier(.4,0,.2,1)' }}>
+                    <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>Users</h2>
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                      <button onClick={() => setUserTab('customers')} style={{ padding: '0.5rem 1rem', borderRadius: 6, border: 'none', background: userTab === 'customers' ? colors.accent : colors.bgSecondary, color: userTab === 'customers' ? 'white' : colors.text, fontWeight: 600, cursor: 'pointer' }}>Customers</button>
+                      <button onClick={() => setUserTab('contractors')} style={{ padding: '0.5rem 1rem', borderRadius: 6, border: 'none', background: userTab === 'contractors' ? colors.accent : colors.bgSecondary, color: userTab === 'contractors' ? 'white' : colors.text, fontWeight: 600, cursor: 'pointer' }}>Contractors</button>
+                    </div>
+                    <div style={{ maxHeight: 220, overflowY: 'auto', border: `1px solid ${colors.border}`, borderRadius: 8, background: 'transparent' }}>
+                      {(userTab === 'customers' ? customers : contractors).map(user => (
+                        <div key={user.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem', borderBottom: `1px solid ${colors.border}` }}>
+                          <div>
+                            <div style={{ fontWeight: 600 }}>{user.name}</div>
+                            <div style={{ fontSize: 13, color: colors.textSecondary }}>{user.email}</div>
+                          </div>
+                          <div>
+                            {user.suspended ? (
+                              <button onClick={() => { setUserSuspended(user.id, false); setRefresh(r => !r); }} style={{ background: colors.accent, color: 'white', border: 'none', borderRadius: 6, padding: '0.4rem 0.8rem', fontWeight: 600, cursor: 'pointer', marginRight: 6, boxShadow: '0 2px 8px rgba(16,185,129,0.12)', transition: 'background 0.2s, transform 0.2s', outline: 'none' }} onMouseOver={e => e.currentTarget.style.background='#059669'} onMouseOut={e => e.currentTarget.style.background=colors.accent} title="Unsuspend"><Undo2 size={16} /> Unsuspend</button>
+                            ) : (
+                              <button onClick={() => { setUserSuspended(user.id, true); setRefresh(r => !r); }} style={{ background: '#ef4444', color: 'white', border: 'none', borderRadius: 6, padding: '0.4rem 0.8rem', fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 8px rgba(239,68,68,0.12)', transition: 'background 0.2s, transform 0.2s', outline: 'none' }} onMouseOver={e => e.currentTarget.style.background='#dc2626'} onMouseOut={e => e.currentTarget.style.background='#ef4444'} title="Suspend"><Ban size={16} /> Suspend</button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {(userTab === 'customers' ? customers : contractors).length === 0 && <div style={{ padding: '1rem', color: colors.textSecondary }}>No users found.</div>}
+                    </div>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 320, boxShadow: '0 2px 16px 0 rgba(16,24,40,0.06)', borderRadius: 12, background: colors.bgSecondary, animation: 'slideInRight 0.7s cubic-bezier(.4,0,.2,1)' }}>
+                    <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>Reported Issues</h2>
+                    <div style={{ maxHeight: 220, overflowY: 'auto', border: `1px solid ${colors.border}`, borderRadius: 8, background: 'transparent' }}>
+                            {/* Animations */}
+                            <style>{`
+                              @keyframes slideInLeft {
+                                from { transform: translateX(-60px); opacity: 0; }
+                                to { transform: translateX(0); opacity: 1; }
+                              }
+                              @keyframes slideInRight {
+                                from { transform: translateX(60px); opacity: 0; }
+                                to { transform: translateX(0); opacity: 1; }
+                              }
+                            `}</style>
+                      {issues.length === 0 && <div style={{ padding: '1rem', color: colors.textSecondary }}>No issues reported.</div>}
+                      {issues.map(issue => (
+                        <div key={issue.id} style={{ borderBottom: `1px solid ${colors.border}`, padding: '0.75rem 1rem' }}>
+                          <div style={{ fontWeight: 600, marginBottom: 4 }}>{issue.userName} ({issue.userRole})</div>
+                          <div style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 4 }}>{new Date(issue.createdAt).toLocaleString()}</div>
+                          <div style={{ fontSize: 14 }}>{issue.text}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
         {stats && (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
             <div style={{ background: colors.bg, border: `1px solid ${colors.border}`, borderRadius: '10px', padding: '1.5rem' }}>
@@ -207,7 +282,8 @@ export default function AdminDashboard() {
             <p style={{ fontSize: '13px' }}>Materials will appear here when contractors upload them</p>
           </div>
         )}
-      </div>
+        </div>
+      </main>
 
       {/* Review Modal */}
       {selectedMaterial && (
@@ -340,6 +416,10 @@ export default function AdminDashboard() {
           </div>
         </div>
       )}
+      {/* Footer */}
+      <footer style={{ background: colors.bgSecondary, borderTop: `1px solid ${colors.border}`, color: colors.textSecondary, textAlign: 'center', padding: '1.2rem 0', fontSize: 15, fontWeight: 500, marginTop: 'auto' }}>
+        ReJenga Africa &middot; <span style={{ color: colors.accent }}>Lets reduce reuse and recycle</span>
+      </footer>
     </div>
   );
 }
